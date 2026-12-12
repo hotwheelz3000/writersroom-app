@@ -1,34 +1,42 @@
 import SwiftUI
 import UIKit
 
-/// Writers Room look: a warm writers'-room board with index cards.
-/// Paper-white cards with a red top rule, serif titles, typewriter scene text.
+/// Writers Room look: a midnight-navy writers' room board with dark index cards.
+/// Red top rule on every card, New York serif titles, typewriter scene text.
+/// The app is always dark.
 enum Theme {
-    static func dynamic(_ light: UInt32, _ dark: UInt32) -> Color {
-        Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: dark) : UIColor(hex: light) })
+    static func hex(_ value: UInt32, _ alpha: Double = 1) -> Color {
+        Color(UIColor(hex: value)).opacity(alpha)
     }
 
-    /// Screen background.
-    static let board = dynamic(0xF3EEE6, 0x141210)
+    /// Screen background: midnight navy.
+    static let board = hex(0x0B1426)
+    /// A lighter navy for grouped areas and fields.
+    static let well = hex(0x0F1B33)
     /// Card surface.
-    static let card = dynamic(0xFFFDF8, 0x221F1B)
-    /// Lines and hairlines on cards.
-    static let rule = dynamic(0xE6DDCF, 0x35302A)
+    static let card = hex(0x16233F)
+    /// Raised card highlight (top edge).
+    static let cardEdge = hex(0x22335A)
+    /// Hairlines.
+    static let rule = hex(0x26365C)
     /// The index-card red, also the app tint.
-    static let accent = dynamic(0xC8323A, 0xF0565D)
-    /// Sticky-note tip background and text.
-    static let tip = dynamic(0xFFF1B8, 0x3A3418)
-    static let tipText = dynamic(0x4A3C06, 0xF4E39A)
-    static let muted = dynamic(0x75695B, 0xA89C8C)
+    static let accent = hex(0xF0565D)
+    /// Secondary blue accent.
+    static let blue = hex(0x6EA3FF)
+    /// Tip note.
+    static let tip = hex(0x1C3260)
+    static let tipText = hex(0xB9D0FF)
+    static let muted = hex(0x8E9DBB)
+    static let ink = hex(0xEEF2FA)
 
     static let characterColors: [Color] = [
-        dynamic(0x2F6FD6, 0x6EA3FF), dynamic(0xC8323A, 0xF0656B), dynamic(0x1F8A5B, 0x4CC98E),
-        dynamic(0x8A4FD8, 0xB48CFF), dynamic(0xD6801F, 0xF5A855), dynamic(0x0F8C99, 0x4CC6D2),
-        dynamic(0xC2407F, 0xF07AB2), dynamic(0x6B6B2F, 0xB5B565),
+        hex(0x6EA3FF), hex(0xF0656B), hex(0x4CC98E), hex(0xB48CFF),
+        hex(0xF5A855), hex(0x4CC6D2), hex(0xF07AB2), hex(0xD9D46A),
     ]
 
     static func color(for index: Int) -> Color {
-        characterColors[((index % characterColors.count) + characterColors.count) % characterColors.count]
+        let n = characterColors.count
+        return characterColors[((index % n) + n) % n]
     }
 
     // Type
@@ -36,7 +44,31 @@ enum Theme {
     static let title = Font.system(.title2, design: .serif).weight(.semibold)
     static let cardTitle = Font.system(.headline, design: .serif)
     static let script = Font.system(.callout, design: .monospaced)
-    static let label = Font.footnote.weight(.semibold)
+    static let label = Font.caption.weight(.semibold)
+
+    /// Navy bars with serif titles, set once at launch.
+    @MainActor
+    static func applyAppearance() {
+        func serif(_ style: UIFont.TextStyle, _ weight: UIFont.Weight) -> UIFont {
+            let base = UIFont.preferredFont(forTextStyle: style)
+            let bold = base.fontDescriptor.addingAttributes([.traits: [UIFontDescriptor.TraitKey.weight: weight]])
+            let desc = bold.withDesign(.serif) ?? bold
+            return UIFont(descriptor: desc, size: base.pointSize)
+        }
+        let nav = UINavigationBarAppearance()
+        nav.configureWithTransparentBackground()
+        nav.largeTitleTextAttributes = [.font: serif(.largeTitle, .bold), .foregroundColor: UIColor(hex: 0xEEF2FA)]
+        nav.titleTextAttributes = [.font: serif(.headline, .semibold), .foregroundColor: UIColor(hex: 0xEEF2FA)]
+        let scrolled = UINavigationBarAppearance()
+        scrolled.configureWithDefaultBackground()
+        scrolled.backgroundEffect = UIBlurEffect(style: .systemUltraThinMaterialDark)
+        scrolled.backgroundColor = UIColor(hex: 0x0B1426).withAlphaComponent(0.6)
+        scrolled.largeTitleTextAttributes = nav.largeTitleTextAttributes
+        scrolled.titleTextAttributes = nav.titleTextAttributes
+        UINavigationBar.appearance().scrollEdgeAppearance = nav
+        UINavigationBar.appearance().standardAppearance = scrolled
+        UINavigationBar.appearance().compactAppearance = scrolled
+    }
 }
 
 extension UIColor {
@@ -46,25 +78,29 @@ extension UIColor {
     }
 }
 
-/// An index card: paper surface, red rule on top, soft shadow.
+/// An index card: navy surface, coloured rule on top, soft depth.
 struct IndexCard: ViewModifier {
     var rule: Color = Theme.accent
     var padding: CGFloat = 16
 
     func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         content
             .padding(padding)
+            .padding(.top, 2)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(alignment: .top) {
-                UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14, style: .continuous)
-                    .fill(rule)
-                    .frame(height: 4)
+            .background {
+                shape.fill(
+                    LinearGradient(colors: [Theme.cardEdge.opacity(0.55), Theme.card], startPoint: .top,
+                                   endPoint: .init(x: 0.5, y: 0.35))
+                )
             }
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.rule, lineWidth: 0.5))
-            .shadow(color: .black.opacity(0.06), radius: 1, y: 1)
-            .shadow(color: .black.opacity(0.07), radius: 10, y: 6)
+            .overlay(alignment: .top) {
+                Rectangle().fill(rule).frame(height: 3)
+            }
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(Color.white.opacity(0.06), lineWidth: 1))
+            .shadow(color: .black.opacity(0.35), radius: 14, y: 8)
     }
 }
 
@@ -73,9 +109,20 @@ extension View {
         modifier(IndexCard(rule: rule, padding: padding))
     }
 
-    /// Board background behind a scrolling screen.
+    /// Navy board behind a scrolling screen, with a soft glow at the top.
     func boardBackground() -> some View {
-        scrollContentBackground(.hidden).background(Theme.board.ignoresSafeArea())
+        scrollContentBackground(.hidden).background { BoardBackground() }
+    }
+}
+
+struct BoardBackground: View {
+    var body: some View {
+        ZStack(alignment: .top) {
+            Theme.board
+            RadialGradient(colors: [Theme.hex(0x1D3566, 0.55), .clear], center: .top, startRadius: 0, endRadius: 520)
+                .frame(height: 520)
+        }
+        .ignoresSafeArea()
     }
 }
 
@@ -84,6 +131,7 @@ struct PressableStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .opacity(configuration.isPressed ? 0.9 : 1)
             .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
     }
 }

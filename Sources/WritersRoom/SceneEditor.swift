@@ -20,7 +20,7 @@ struct SceneEditor: View {
                             .lineLimit(2...8)
                             .focused($focused)
                             .padding(12)
-                            .background(Theme.board, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .background(Theme.well, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                             .accessibilityLabel("What happens")
                     }
 
@@ -29,7 +29,7 @@ struct SceneEditor: View {
                         if characters.isEmpty {
                             Text("Add characters on the Characters tab to pick them here.")
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Theme.muted)
                         } else {
                             FlowLayout(spacing: 8) {
                                 ForEach(characters) { c in
@@ -50,7 +50,7 @@ struct SceneEditor: View {
                         TextField("Or type names, separated by commas", text: $scene.who)
                             .font(.subheadline)
                             .padding(10)
-                            .background(Theme.board, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .background(Theme.well, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                             .accessibilityLabel("Who's in it")
                     }
 
@@ -60,7 +60,7 @@ struct SceneEditor: View {
                             .font(Theme.script)
                             .lineLimit(1...4)
                             .padding(12)
-                            .background(Theme.board, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .background(Theme.well, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                             .accessibilityLabel("What changes")
                     }
 
@@ -72,7 +72,7 @@ struct SceneEditor: View {
                         .pickerStyle(.segmented)
                         Text(Core.actTip(scene.act))
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.muted)
                     }
 
                     Button(role: .destructive) {

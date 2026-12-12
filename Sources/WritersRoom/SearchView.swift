@@ -5,9 +5,7 @@ import SwiftUI
 /// Search everything (Rust core): show, characters, episodes and every scene.
 struct SearchView: View {
     @Environment(Router.self) private var router
-    @Query private var shows: [ShowInfo]
-    @Query(sort: \StoryCharacter.position) private var characters: [StoryCharacter]
-    @Query(sort: \Episode.position) private var episodes: [Episode]
+    let show: ShowInfo
     @State private var query = ""
 
     var body: some View {
@@ -17,24 +15,29 @@ struct SearchView: View {
                 if query.trimmingCharacters(in: .whitespaces).isEmpty {
                     Section {
                         TipNote(text: "Search scenes, characters and notes. Every word you type has to match.")
-                            .listRowBackground(Color.clear)
-                            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                            .plainRow()
                     }
                 } else if hits.isEmpty {
                     ContentUnavailableView.search(text: query)
                         .listRowBackground(Color.clear)
                 } else {
-                    Section("\(hits.count) result\(hits.count == 1 ? "" : "s")") {
+                    Section {
                         ForEach(Array(hits.enumerated()), id: \.offset) { _, hit in
                             Button { open(hit) } label: { HitRow(hit: hit) }
-                                .listRowBackground(Theme.card)
+                                .buttonStyle(PressableStyle())
+                                .plainRow()
                         }
+                    } header: {
+                        Text("\(hits.count) result\(hits.count == 1 ? "" : "s")")
+                            .font(Theme.label).foregroundStyle(Theme.muted).textCase(nil)
                     }
                 }
             }
-            .listStyle(.insetGrouped)
+            .listStyle(.plain)
+            .listRowSpacing(10)
             .boardBackground()
             .navigationTitle("Search")
+            .toolbar { LibraryButton(router: router) }
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
                         prompt: "Scenes, characters, notes")
         }
@@ -43,8 +46,7 @@ struct SearchView: View {
     private var results: [SearchHit] {
         let q = query.trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return [] }
-        return searchOutline(outline: Core.outline(show: shows.first, characters: characters, episodes: episodes),
-                             query: q)
+        return searchOutline(outline: Core.outline(show), query: q)
     }
 
     private func open(_ hit: SearchHit) {
@@ -52,11 +54,11 @@ struct SearchView: View {
         case .show:
             router.tab = .show
         case .character:
-            if let c = characters.first(where: { $0.uid == hit.id }) { router.open(character: c) }
+            if let c = show.characters.first(where: { $0.uid == hit.id }) { router.open(character: c) }
         case .episode:
-            if let e = episodes.first(where: { $0.uid == hit.id }) { router.open(episode: e) }
+            if let e = show.episodes.first(where: { $0.uid == hit.id }) { router.open(episode: e) }
         case .scene:
-            if let e = episodes.first(where: { $0.uid == hit.episodeId }) { router.open(episode: e, sceneUID: hit.id) }
+            if let e = show.episodes.first(where: { $0.uid == hit.episodeId }) { router.open(episode: e, sceneUID: hit.id) }
         }
     }
 }
@@ -72,14 +74,16 @@ private struct HitRow: View {
                 .frame(width: 28, height: 28)
                 .background(Theme.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             VStack(alignment: .leading, spacing: 3) {
-                Text(hit.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                Text(hit.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
                 Text(hit.snippet)
                     .font(hit.kind == .scene ? Theme.script : .subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
                     .lineLimit(3)
+                    .multilineTextAlignment(.leading)
             }
+            Spacer(minLength: 0)
         }
-        .padding(.vertical, 4)
+        .indexCard(rule: Theme.blue, padding: 14)
         .accessibilityElement(children: .combine)
     }
 

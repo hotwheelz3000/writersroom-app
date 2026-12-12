@@ -4,7 +4,9 @@ import SwiftUI
 struct EpisodesView: View {
     @Environment(\.modelContext) private var context
     @Environment(Router.self) private var router
-    @Query(sort: \Episode.position) private var episodes: [Episode]
+    let show: ShowInfo
+
+    private var episodes: [Episode] { show.sortedEpisodes }
 
     var body: some View {
         @Bindable var router = router
@@ -13,29 +15,27 @@ struct EpisodesView: View {
                 if episodes.isEmpty {
                     EmptyCard(title: "No episodes yet", message: "Start with the pilot. It sets up the whole show.",
                               systemImage: "rectangle.stack.badge.plus", actionTitle: "Add pilot", action: add)
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
+                        .plainRow()
                 }
                 ForEach(Array(episodes.enumerated()), id: \.element.id) { i, e in
-                    NavigationLink(value: e) {
-                        EpisodeRow(number: i + 1, episode: e)
-                    }
-                    .listRowBackground(Theme.card)
+                    EpisodeRow(number: i + 1, episode: e)
+                        .background(NavigationLink(value: e) { EmptyView() }.opacity(0))
+                        .plainRow()
                 }
                 .onDelete { idx in
                     withAnimation { idx.map { episodes[$0] }.forEach(context.delete) }
                 }
                 .onMove(perform: move)
             }
-            .listStyle(.insetGrouped)
+            .listStyle(.plain)
+            .listRowSpacing(10)
             .boardBackground()
             .navigationTitle("Episodes")
             .navigationDestination(for: Episode.self) { EpisodeBoard(episode: $0) }
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    if !episodes.isEmpty { EditButton() }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
+                LibraryButton(router: router)
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    if episodes.count > 1 { EditButton() }
                     Button(action: add) { Label("New episode", systemImage: "plus") }
                 }
             }
@@ -46,6 +46,7 @@ struct EpisodesView: View {
         let e = Episode(title: episodes.isEmpty ? "Pilot" : "Episode \(episodes.count + 1)",
                         position: (episodes.last?.position ?? -1) + 1)
         context.insert(e)
+        e.show = show
         router.episodesPath.append(e)
     }
 
@@ -67,16 +68,21 @@ private struct EpisodeRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text("Episode \(number)")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(Theme.muted)
+                    .foregroundStyle(Theme.blue)
+                    .textCase(.uppercase)
                 Text(episode.title.isEmpty ? "Untitled" : episode.title)
-                    .font(Theme.cardTitle)
+                    .font(Theme.title)
+                    .foregroundStyle(Theme.ink)
                 Text(p.nextStep)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.muted)
                     .lineLimit(2)
             }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.muted)
         }
-        .padding(.vertical, 6)
+        .indexCard(rule: Theme.blue, padding: 14)
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
     }
 }

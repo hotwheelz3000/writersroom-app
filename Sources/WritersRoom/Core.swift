@@ -37,12 +37,11 @@ enum Core {
                       relationships: c.relationships)
     }
 
-    static func outline(show: ShowInfo?, characters: [StoryCharacter], episodes: [Episode]) -> CoreOutline {
+    static func outline(_ show: ShowInfo) -> CoreOutline {
         CoreOutline(
-            show: CoreShow(title: show?.title ?? "", logline: show?.logline ?? "",
-                           engine: show?.engine ?? "", notes: show?.notes ?? ""),
-            characters: characters.sorted { $0.position < $1.position }.map(character),
-            episodes: episodes.sorted { $0.position < $1.position }.map(episode)
+            show: CoreShow(title: show.title, logline: show.logline, engine: show.engine, notes: show.notes),
+            characters: show.sortedCharacters.map(character),
+            episodes: show.sortedEpisodes.map(episode)
         )
     }
 
@@ -54,19 +53,22 @@ enum Core {
         characterGaps(character: character(c))
     }
 
-    /// Replaces everything in the store with an outline (used by import).
-    static func replaceAll(with o: CoreOutline, in context: ModelContext) throws {
-        try wipe(context)
-        context.insert(ShowInfo(title: o.show.title, logline: o.show.logline,
-                                engine: o.show.engine, notes: o.show.notes))
+    /// Adds an outline (from import) to the library as a new show.
+    @discardableResult
+    static func insert(_ o: CoreOutline, in context: ModelContext) -> ShowInfo {
+        let show = ShowInfo(title: o.show.title, logline: o.show.logline, engine: o.show.engine, notes: o.show.notes)
+        context.insert(show)
         for (i, c) in o.characters.enumerated() {
-            context.insert(StoryCharacter(name: c.name, role: c.role, want: c.want, flaw: c.flaw,
-                                          relationships: c.relationships,
-                                          colorIndex: i % Theme.characterColors.count, position: Double(i)))
+            let ch = StoryCharacter(name: c.name, role: c.role, want: c.want, flaw: c.flaw,
+                                    relationships: c.relationships,
+                                    colorIndex: i % Theme.characterColors.count, position: Double(i))
+            context.insert(ch)
+            ch.show = show
         }
         for (i, e) in o.episodes.enumerated() {
             let ep = Episode(title: e.title, position: Double(i))
             context.insert(ep)
+            ep.show = show
             for (j, s) in e.scenes.enumerated() {
                 let scene = StoryScene(text: s.text, who: s.who, change: s.change,
                                        act: Int(min(s.act, 3)), position: Double(j))
@@ -74,22 +76,51 @@ enum Core {
                 scene.episode = ep
             }
         }
-        try context.save()
-    }
-
-    static func wipe(_ context: ModelContext) throws {
-        try context.delete(model: StoryScene.self)
-        try context.delete(model: Episode.self)
-        try context.delete(model: StoryCharacter.self)
-        try context.delete(model: ShowInfo.self)
-        try context.save()
+        try? context.save()
+        return show
     }
 
     /// A blank show with one empty pilot.
-    static func startFresh(in context: ModelContext) throws {
-        try wipe(context)
-        context.insert(ShowInfo())
-        context.insert(Episode(title: "Pilot", position: 0))
-        try context.save()
+    @discardableResult
+    static func newShow(in context: ModelContext) -> ShowInfo {
+        let show = ShowInfo()
+        context.insert(show)
+        let pilot = Episode(title: "Pilot", position: 0)
+        context.insert(pilot)
+        pilot.show = show
+        try? context.save()
+        return show
+    }
+
+    /// Deletes a show and everything in it, one object at a time (bulk deletes
+    /// can be refused when scenes are linked to episodes).
+    static func delete(_ show: ShowInfo, in context: ModelContext) {
+        for e in show.episodes {
+            for s in e.scenes { context.delete(s) }
+            context.delete(e)
+        }
+        for c in show.characters { context.delete(c) }
+        context.delete(show)
+        try? context.save()
+    }
+
+    /// Version 1.0 build 1 kept one show with loose characters and episodes.
+    /// Gives any loose ones to the first show.
+    static func adoptLoose(in context: ModelContext) {
+        let shows = (try? context.fetch(FetchDescriptor<ShowInfo>(sortBy: [SortDescriptor(\.createdAt)]))) ?? []
+        let chars = (try? context.fetch(FetchDescriptor<StoryCharacter>())) ?? []
+        let eps = (try? context.fetch(FetchDescriptor<Episode>())) ?? []
+        let loose = (chars.filter { $0.show == nil }, eps.filter { $0.show == nil })
+        guard !loose.0.isEmpty || !loose.1.isEmpty else { return }
+        let owner: ShowInfo
+        if let first = shows.first {
+            owner = first
+        } else {
+            owner = ShowInfo()
+            context.insert(owner)
+        }
+        loose.0.forEach { $0.show = owner }
+        loose.1.forEach { $0.show = owner }
+        try? context.save()
     }
 }

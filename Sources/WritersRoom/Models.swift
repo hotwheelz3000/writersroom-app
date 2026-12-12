@@ -1,14 +1,21 @@
 import Foundation
 import SwiftData
 
-/// The show itself: title, logline, the engine that keeps episodes coming, notes.
-/// The app keeps exactly one.
+/// One show: title, logline, the engine that keeps episodes coming, notes, and
+/// its own characters and episodes. The app keeps a library of these.
 @Model
 final class ShowInfo {
+    var uid: String = UUID().uuidString
     var title: String = ""
     var logline: String = ""
     var engine: String = ""
     var notes: String = ""
+    var createdAt = Date()
+    var openedAt = Date()
+    @Relationship(deleteRule: .cascade, inverse: \StoryCharacter.show)
+    var characters: [StoryCharacter] = []
+    @Relationship(deleteRule: .cascade, inverse: \Episode.show)
+    var episodes: [Episode] = []
 
     init(title: String = "", logline: String = "", engine: String = "", notes: String = "") {
         self.title = title
@@ -16,6 +23,11 @@ final class ShowInfo {
         self.engine = engine
         self.notes = notes
     }
+
+    var displayTitle: String { title.trimmingCharacters(in: .whitespaces).isEmpty ? "Untitled show" : title }
+    var sortedCharacters: [StoryCharacter] { characters.sorted { $0.position < $1.position } }
+    var sortedEpisodes: [Episode] { episodes.sorted { $0.position < $1.position } }
+    var sceneCount: Int { episodes.reduce(0) { $0 + $1.scenes.count } }
 }
 
 /// A character. Named StoryCharacter so it never clashes with Swift's Character.
@@ -29,6 +41,7 @@ final class StoryCharacter {
     var relationships: String = ""
     var colorIndex: Int = 0
     var position: Double = 0
+    var show: ShowInfo?
 
     init(name: String = "", role: String = "", want: String = "", flaw: String = "",
          relationships: String = "", colorIndex: Int = 0, position: Double = 0) {
@@ -47,6 +60,7 @@ final class Episode {
     var uid: String = UUID().uuidString
     var title: String = ""
     var position: Double = 0
+    var show: ShowInfo?
     @Relationship(deleteRule: .cascade, inverse: \StoryScene.episode)
     var scenes: [StoryScene] = []
 

@@ -9,9 +9,7 @@ struct EpisodeBoard: View {
     @Environment(\.modelContext) private var context
     @Environment(Router.self) private var router
     @Bindable var episode: Episode
-    @Query(sort: \StoryCharacter.position) private var characters: [StoryCharacter]
-    @Query private var shows: [ShowInfo]
-    @Query(sort: \Episode.position) private var episodes: [Episode]
+    private var characters: [StoryCharacter] { episode.show?.sortedCharacters ?? [] }
     @State private var editing: StoryScene?
     @State private var renaming = false
     @State private var newTitle = ""
@@ -79,6 +77,7 @@ struct EpisodeBoard: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(p.nextStep)
                     .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 6) {
                     ForEach(0..<Core.actCount, id: \.self) { act in
@@ -98,7 +97,7 @@ struct EpisodeBoard: View {
                 }
             }
         }
-        .indexCard(rule: Theme.muted)
+        .indexCard(rule: Theme.blue)
     }
 
     // MARK: Acts
@@ -111,7 +110,7 @@ struct EpisodeBoard: View {
                     .font(.caption.weight(.bold))
                     .foregroundStyle(Theme.accent)
                     .textCase(.uppercase)
-                Text(Core.actTitle(act)).font(Theme.title)
+                Text(Core.actTitle(act)).font(Theme.title).foregroundStyle(Theme.ink)
                 Spacer()
                 Text("\(count)")
                     .font(.footnote.weight(.semibold))
@@ -119,7 +118,7 @@ struct EpisodeBoard: View {
                     .foregroundStyle(Theme.muted)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 2)
-                    .background(Theme.rule.opacity(0.6), in: Capsule())
+                    .background(Theme.card, in: Capsule())
             }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
@@ -149,10 +148,11 @@ struct EpisodeBoard: View {
             } label: {
                 Label(scenes.isEmpty ? "Add the first scene" : "Add scene", systemImage: "plus")
                     .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(targetAct == act ? Theme.accent : Theme.blue)
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .background(
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .strokeBorder(targetAct == act ? Theme.accent : Theme.rule,
+                            .strokeBorder(targetAct == act ? Theme.accent : Theme.blue.opacity(0.35),
                                           style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
                     )
                     .contentShape(Rectangle())
@@ -242,11 +242,12 @@ struct EpisodeBoard: View {
     // MARK: Export
 
     private var outline: CoreOutline {
-        Core.outline(show: shows.first, characters: characters, episodes: episodes)
+        episode.show.map(Core.outline) ?? CoreOutline(show: CoreShow(title: "", logline: "", engine: "", notes: ""),
+                                                      characters: [], episodes: [Core.episode(episode)])
     }
 
     private var fileName: String {
-        let base = [shows.first?.title ?? "", episode.title].filter { !$0.isEmpty }.joined(separator: " - ")
+        let base = [episode.show?.title ?? "", episode.title].filter { !$0.isEmpty }.joined(separator: " - ")
         return base.isEmpty ? "Outline" : base
     }
 
@@ -292,7 +293,7 @@ struct SceneCard: View {
                     .frame(minWidth: 16, alignment: .leading)
                 Text(scene.text.isEmpty ? "Empty scene. Tap to write it." : scene.text)
                     .font(Theme.script)
-                    .foregroundStyle(scene.text.isEmpty ? .secondary : .primary)
+                    .foregroundStyle(scene.text.isEmpty ? Theme.muted : Theme.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -310,7 +311,7 @@ struct SceneCard: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .font(.caption.weight(scene.change.isEmpty ? .medium : .regular))
-            .foregroundStyle(scene.change.isEmpty ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.secondary))
+            .foregroundStyle(scene.change.isEmpty ? Theme.accent : Theme.muted)
             .padding(.leading, 26)
         }
         .indexCard(rule: color, padding: 14)

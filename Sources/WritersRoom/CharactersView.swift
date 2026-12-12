@@ -4,43 +4,40 @@ import SwiftUI
 struct CharactersView: View {
     @Environment(\.modelContext) private var context
     @Environment(Router.self) private var router
-    @Query(sort: \StoryCharacter.position) private var characters: [StoryCharacter]
+    let show: ShowInfo
+
+    private var characters: [StoryCharacter] { show.sortedCharacters }
 
     var body: some View {
         @Bindable var router = router
         NavigationStack(path: $router.charactersPath) {
             List {
-                Section {
-                    TipNote(text: "Give everyone a want and a flaw. Conflict comes from wants that clash.")
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-                }
+                TipNote(text: "Give everyone a want and a flaw. Conflict comes from wants that clash.")
+                    .plainRow()
                 if characters.isEmpty {
                     EmptyCard(title: "Your cast", message: "Start with your lead and the one person who pushes back.",
                               systemImage: "person.crop.rectangle.stack", actionTitle: "Add character", action: add)
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
+                        .plainRow()
                 }
                 ForEach(characters) { c in
-                    NavigationLink(value: c) {
-                        CharacterRow(character: c)
-                    }
-                    .listRowBackground(Theme.card)
+                    CharacterRow(character: c)
+                        .background(NavigationLink(value: c) { EmptyView() }.opacity(0))
+                        .plainRow()
                 }
                 .onDelete { idx in
                     withAnimation { idx.map { characters[$0] }.forEach(context.delete) }
                 }
                 .onMove(perform: move)
             }
-            .listStyle(.insetGrouped)
+            .listStyle(.plain)
+            .listRowSpacing(10)
             .boardBackground()
             .navigationTitle("Characters")
             .navigationDestination(for: StoryCharacter.self) { CharacterEditor(character: $0) }
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    if !characters.isEmpty { EditButton() }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
+                LibraryButton(router: router)
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    if characters.count > 1 { EditButton() }
                     Button(action: add) { Label("Add character", systemImage: "plus") }
                 }
             }
@@ -51,6 +48,7 @@ struct CharactersView: View {
         let c = StoryCharacter(colorIndex: characters.count % Theme.characterColors.count,
                                position: (characters.last?.position ?? -1) + 1)
         context.insert(c)
+        c.show = show
         router.charactersPath.append(c)
     }
 
@@ -76,6 +74,7 @@ private struct CharacterRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(character.name.isEmpty ? "New character" : character.name)
                     .font(Theme.cardTitle)
+                    .foregroundStyle(Theme.ink)
                 if !character.role.isEmpty {
                     Text(character.role).font(.subheadline).foregroundStyle(Theme.muted)
                 }
@@ -83,7 +82,7 @@ private struct CharacterRow: View {
                 if gaps.isEmpty {
                     Text("Wants \(character.want.lowercasedFirst) · \(character.flaw)")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.muted)
                         .lineLimit(1)
                 } else {
                     Text(gaps.joined(separator: " · "))
@@ -92,8 +91,13 @@ private struct CharacterRow: View {
                 }
             }
         }
-        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .trailing) {
+            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.muted)
+        }
+        .indexCard(rule: Theme.color(for: character.colorIndex), padding: 14)
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
     }
 
     private var initials: String {
@@ -130,7 +134,7 @@ struct CharacterEditor: View {
                                 Circle()
                                     .fill(Theme.characterColors[i])
                                     .frame(width: 30, height: 30)
-                                    .overlay(Circle().strokeBorder(.white, lineWidth: character.colorIndex == i ? 3 : 0))
+                                    .overlay(Circle().strokeBorder(Theme.board, lineWidth: character.colorIndex == i ? 3 : 0))
                                     .overlay(Circle().strokeBorder(Theme.characterColors[i],
                                                                    lineWidth: character.colorIndex == i ? 1 : 0).padding(-3))
                                     .frame(width: 40, height: 44)

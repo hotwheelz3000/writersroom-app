@@ -1,21 +1,29 @@
 import SwiftUI
 
-/// Sticky-note writing tip.
+/// Writing tip on a soft blue note.
 struct TipNote: View {
     let text: String
 
     var body: some View {
-        Label {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: "lightbulb.fill")
+                .font(.footnote)
+                .foregroundStyle(Theme.blue)
             Text(text)
-        } icon: {
-            Image(systemName: "lightbulb")
+                .font(.subheadline)
+                .foregroundStyle(Theme.tipText)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .font(.subheadline)
-        .foregroundStyle(Theme.tipText)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.tip, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(Theme.tip.opacity(0.7), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(alignment: .leading) {
+            UnevenRoundedRectangle(topLeadingRadius: 12, bottomLeadingRadius: 12, style: .continuous)
+                .fill(Theme.blue.opacity(0.8))
+                .frame(width: 3)
+        }
+        .accessibilityElement(children: .combine)
         .accessibilityLabel("Tip: \(text)")
     }
 }
@@ -27,18 +35,27 @@ struct CardField: View {
     var prompt: String = ""
     var multiline = false
     var script = false
+    var serifTitle = false
+    @FocusState private var focused: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 7) {
             Text(label)
                 .font(Theme.label)
-                .foregroundStyle(Theme.muted)
+                .foregroundStyle(focused ? Theme.blue : Theme.muted)
             TextField(prompt, text: $text, axis: multiline ? .vertical : .horizontal)
-                .font(script ? Theme.script : .body)
-                .lineLimit(multiline ? 2...8 : 1...1)
+                .font(serifTitle ? Theme.title : (script ? Theme.script : .body))
+                .foregroundStyle(Theme.ink)
+                .lineLimit(multiline ? 2...10 : 1...1)
+                .focused($focused)
                 .padding(.horizontal, 12)
-                .padding(.vertical, 10)
-                .background(Theme.board, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .padding(.vertical, 11)
+                .background(Theme.well, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .strokeBorder(focused ? Theme.blue.opacity(0.7) : Color.white.opacity(0.05), lineWidth: 1)
+                )
+                .animation(.easeOut(duration: 0.15), value: focused)
                 .accessibilityLabel(label)
         }
     }
@@ -58,9 +75,9 @@ struct CharacterChip: View {
         .font(.caption.weight(.medium))
         .padding(.horizontal, 9)
         .padding(.vertical, 5)
-        .background(selected ? color.opacity(0.14) : Color.clear, in: Capsule())
-        .overlay(Capsule().strokeBorder(selected ? color.opacity(0.35) : Theme.rule, lineWidth: 1))
-        .foregroundStyle(selected ? .primary : .secondary)
+        .background(selected ? color.opacity(0.16) : Color.clear, in: Capsule())
+        .overlay(Capsule().strokeBorder(selected ? color.opacity(0.4) : Theme.rule, lineWidth: 1))
+        .foregroundStyle(selected ? Theme.ink : Theme.muted)
     }
 }
 
@@ -108,14 +125,21 @@ struct ProgressRing: View {
 
     var body: some View {
         ZStack {
-            Circle().stroke(Theme.rule, lineWidth: 4)
+            Circle().stroke(Theme.rule, lineWidth: size > 50 ? 6 : 4)
             Circle()
                 .trim(from: 0, to: CGFloat(percent) / 100)
-                .stroke(Theme.accent, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                .stroke(
+                    AngularGradient(colors: [Theme.blue, Theme.accent], center: .center,
+                                    startAngle: .degrees(0), endAngle: .degrees(360 * Double(max(percent, 1)) / 100)),
+                    style: StrokeStyle(lineWidth: size > 50 ? 6 : 4, lineCap: .round)
+                )
                 .rotationEffect(.degrees(-90))
+                .animation(.smooth, value: percent)
             Text("\(percent)%")
                 .font(.system(size: size * 0.26, weight: .semibold, design: .rounded))
                 .monospacedDigit()
+                .foregroundStyle(Theme.ink)
+                .contentTransition(.numericText())
         }
         .frame(width: size, height: size)
         .accessibilityElement()
@@ -135,8 +159,8 @@ struct EmptyCard: View {
         VStack(spacing: 12) {
             Image(systemName: systemImage)
                 .font(.system(size: 34, weight: .light))
-                .foregroundStyle(Theme.accent)
-            Text(title).font(Theme.title)
+                .foregroundStyle(Theme.blue)
+            Text(title).font(Theme.title).foregroundStyle(Theme.ink)
             Text(message)
                 .font(.subheadline)
                 .foregroundStyle(Theme.muted)
@@ -145,6 +169,7 @@ struct EmptyCard: View {
                 .buttonStyle(.borderedProminent)
                 .padding(.top, 4)
         }
+        .frame(maxWidth: .infinity)
         .padding(24)
         .indexCard()
     }
